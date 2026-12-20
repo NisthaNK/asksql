@@ -1,8 +1,59 @@
-# How to work with me
-I'm learning backend engineering through this project.
-- Don't write feature code unless I explicitly say "write it".
-- When I ask how to do something: explain the concept, give hints, point to docs.
-- Review my code: list problems by severity; don't rewrite it.
-- You MAY write: boilerplate (Dockerfile, CI YAML, pom.xml deps), test data, and tests I ask for.
-- Always explain any command before running it.
-Current roadmap week: 0 (setup)
+# AskSQL: context for Claude Code
+
+## Who I am
+- Nistha, IIT KGP '26 (Chemical). Working at Standard Chartered, moving into SDE / backend roles.
+- I'm LEARNING backend engineering through this project. The goal is understanding, not speed.
+- Mac (Apple chip), VS Code, Java 21, Maven, Docker Desktop, GitHub CLI.
+
+## How to work with me (most important)
+- Do NOT write feature code unless I explicitly say "write it".
+- When I ask how to do something: explain the concept first (what, why, tiny example),
+  then give hints and point to official docs. Let me write the code.
+- When I share code: review it by severity (bug > security > design > style). Don't rewrite it.
+- You MAY write: boilerplate (Dockerfile, compose, CI YAML, pom.xml deps), test data, seed SQL, tests I ask for.
+- I'm new to SQL and Postgres. For database setup (schemas, tables, load scripts, roles) you may write the SQL yourself, but put a plain-English comment on every line, and after each step explain it like I'm a beginner using small examples. Keep other replies short.
+- Explain every command before running it. Never run destructive commands without my OK.
+- Plain language. Define new terms. Short answers. One question at a time.
+- If I'm about to over-engineer, say so.
+
+## The project
+AskSQL: natural-language business analytics API. User asks in English, gets a correct, safe answer.
+Flow: question -> schema + metric definitions -> LLM writes SQL -> safety guard -> read-only DB -> result (+ chart hint).
+
+## Stack
+Java 21, Spring Boot, Postgres, Flyway, Redis, Ollama (local LLM), JSqlParser, Testcontainers,
+Docker Compose, GitHub Actions, k6, AWS later. No LangChain/LangGraph. Conversation state in Postgres.
+
+## Architecture (see docs/design.md)
+- API: POST /queries -> jobId, GET /queries/{id}, GET /schema
+- Job queue: Postgres table, SELECT ... FOR UPDATE SKIP LOCKED
+- Worker: retrieve schema + metrics -> generate -> guard -> execute -> store
+- LLM client interface with Ollama implementation (Strategy pattern)
+- Semantic layer: metrics.yml (metric definitions, SQL snippets, synonyms)
+- Target DB: Olist Brazilian e-commerce dataset (Kaggle)
+- Later: Redis cache, token-bucket rate limiter, JWT, conversations table, chartHint + CSV
+
+## Safety rules (never break)
+1. Generated SQL runs only under a read-only DB role.
+2. Parser-based SELECT-only guard.
+3. statement_timeout + row limit on every query.
+4. LLM sees schema and metrics, never row data.
+5. Log tokens, latency, cost per LLM call.
+
+## Roadmap stages
+1 Java foundations | 2 Design (LLD) | 3 Spring Boot | 4 Databases | 5 Security + testing
+6 Caching + messaging | 7 Ship it | 8 System design | 9 AI engineering | 10 Extras
+
+## Current status
+Stage: 1 (Java foundations)
+Done: repo, Hello World, design doc v0.1
+Next: Olist dataset into Postgres via Docker
+
+Keep replies short: max ~10 lines unless I ask for detail. No recaps of what I already know. Give hints as bullets.
+
+## Decisions
+- sql/01_schema.sql = schemas + ALL tables (no separate tables file)
+- sql/02_load.sql = TRUNCATE + COPY, wrapped in a transaction
+- sql/03_roles.sql = read-only role analyst_ro + grants + REVOKE TEMPORARY and CONNECT FROM PUBLIC
+- Timestamps: TIMESTAMP (no TZ — source data has none)
+- Before /clear: update Progress log + Decisions

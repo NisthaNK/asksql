@@ -3,3 +3,8 @@ target/
 .idea/
 *.iml
 .DS_Store
+# Olist CSVs (large, from Kaggle)
+data/
+
+# Secrets
+.env
