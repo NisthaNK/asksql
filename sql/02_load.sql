@@ -1,6 +1,6 @@
 BEGIN;                                                    -- start a transaction: everything below succeeds together or nothing changes
 
-TRUNCATE olist.customers, olist.orders;                   -- empty the tables first so re-running the script never creates duplicates (listed together because orders points to customers)
+TRUNCATE olist.customers, olist.orders, olist.products;   -- empty the tables first so re-running the script never creates duplicates (listed together because orders points to customers)
 
 COPY olist.customers (                                    -- bulk-load rows from a CSV file into the customers table
     customer_id, customer_unique_id,                      -- CSV column 1 and 2 go into these table columns
@@ -17,6 +17,15 @@ COPY olist.orders (                                       -- bulk-load rows from
     order_estimated_delivery_date                         -- CSV column 8
 )
 FROM '/data/olist_orders_dataset.csv'                     -- path inside the container
+WITH (FORMAT csv, HEADER true);                           -- CSV with a header line; empty unquoted fields become NULL
+
+COPY olist.products (                                     -- bulk-load rows from a CSV file into the products table
+    product_id, product_category_name,                    -- CSV columns 1 and 2
+    product_name_lenght, product_description_lenght,      -- CSV columns 3 and 4
+    product_photos_qty, product_weight_g,                 -- CSV columns 5 and 6
+    product_length_cm, product_height_cm, product_width_cm -- CSV columns 7, 8 and 9
+)
+FROM '/data/olist_products_dataset.csv'                   -- path inside the container
 WITH (FORMAT csv, HEADER true);                           -- CSV with a header line; empty unquoted fields become NULL
 
 COMMIT;                                                   -- save everything permanently
