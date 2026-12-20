@@ -47,7 +47,7 @@ Docker Compose, GitHub Actions, k6, AWS later. No LangChain/LangGraph. Conversat
 ## Current status
 Stage: 1 (Java foundations)
 Done: repo, Hello World, design doc v0.1
-Week 1: database setup done (9 tables, rebuild test passed). Next: 03_roles.sql
+Week 1: database setup done (9 tables, roles, safety tests, one-command rebuild). Next: back to Java foundations (not yet decided what first).
 
 Keep replies short: max ~10 lines unless I ask for detail. No recaps of what I already know. Give hints as bullets.
 
@@ -61,4 +61,7 @@ Keep replies short: max ~10 lines unless I ask for detail. No recaps of what I a
 ## Progress log
 - All 9 Olist tables built and loaded; full rebuild test passed; pushed (a82461a).
 - Notes: no FK products→translation (13 products, 2 missing categories) — use LEFT JOIN; geolocation uses generated id.
-- Next: 03_roles.sql.
+- 03_roles.sql done: analyst_ro (password from .env ANALYST_RO_PASSWORD, passed with psql -v). SELECT only on olist; no access to app; no TEMP; ALTER DEFAULT PRIVILEGES covers future olist tables (verified).
+- sql/tests/roles_test.sql: 1 success + 6 expected refusals. scripts/rebuild.sh = down -v, up, 01, 02, 03, tests (PASS/FAIL). Full run passed.
+- Gotchas: psql ignores trailing comments after \gexec (put on own line); connecting to localhost INSIDE the container skips the password (pg_hba trust), so tests use the container IP.
+- Next: decide the next Java foundations topic.
