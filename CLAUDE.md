@@ -47,7 +47,7 @@ Docker Compose, GitHub Actions, k6, AWS later. No LangChain/LangGraph. Conversat
 ## Current status
 Stage: 1 (Java foundations)
 Done: repo, Hello World, design doc v0.1
-Next: Olist dataset into Postgres via Docker
+Week 1: database setup done (9 tables, rebuild test passed). Next: 03_roles.sql
 
 Keep replies short: max ~10 lines unless I ask for detail. No recaps of what I already know. Give hints as bullets.
 
@@ -57,3 +57,8 @@ Keep replies short: max ~10 lines unless I ask for detail. No recaps of what I a
 - sql/03_roles.sql = read-only role analyst_ro + grants + REVOKE TEMPORARY and CONNECT FROM PUBLIC
 - Timestamps: TIMESTAMP (no TZ — source data has none)
 - Before /clear: update Progress log + Decisions
+
+## Progress log
+- All 9 Olist tables built and loaded; full rebuild test passed; pushed (a82461a).
+- Notes: no FK products→translation (13 products, 2 missing categories) — use LEFT JOIN; geolocation uses generated id.
+- Next: 03_roles.sql.
