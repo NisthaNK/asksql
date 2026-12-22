@@ -49,6 +49,21 @@ def get_schema(schema: str = "olist") -> str:
     for table, cols in tables.items():             # .items() gives (key, value) pairs
         lines.append(f"{schema}.{table}({', '.join(cols)})")
 
+    # --- Relationships (foreign keys) ---
+    fk_sql = """
+        SELECT conrelid::regclass::text, pg_get_constraintdef(oid)
+        FROM pg_constraint
+        WHERE contype = 'f'
+          AND connamespace = %s::regnamespace
+        ORDER BY 1
+    """
+    fk_result = run_query(fk_sql, params=(schema,))   # same query as your test, but for whichever schema was asked
+
+    lines.append("")                                  # a blank line to separate tables from relationships
+    lines.append("Relationships:")                    # a heading so the AI knows what follows
+    for table, definition in fk_result["rows"]:       # each row is like ('olist.orders', 'FOREIGN KEY (...) REFERENCES ...')
+        lines.append(f"{table}: {definition}")        # one readable line per relationship
+
     return "\n".join(lines)
 
 if __name__ == "__main__":
