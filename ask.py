@@ -100,18 +100,24 @@ def generate_sql(question: str, schema_text: str) -> str:
     return text
 
 if __name__ == "__main__":
-    print(run_query("SELECT count(*) FROM olist.orders"))            # expect 99441
-    print(run_query("SELECT * FROM olist.order_items;", max_rows=3)) # expect 3 rows, truncated True
+    print(run_query("SELECT count(*) FROM olist.orders"))
+    print(run_query("SELECT * FROM olist.order_items;", max_rows=3))
     try:
-        run_query("SELECT pg_sleep(6)")                               # expect timeout
+        run_query("SELECT pg_sleep(6)")
     except Exception as e:
         print("Timeout works:", e)
-    print(get_schema())                                               # expect 9 table lines
-    schema_text = get_schema()
-    for q in ["How many orders are there?",
-              "How many orders were delivered?",
-              "Top 5 states by number of customers"]:
+    print(get_schema())
+
+    schema_text = get_schema()          # ← this line creates schema_text BEFORE the loop uses it
+    for q in ["Which city has the most customers?",
+              "Average order value by payment type",
+              "Top 5 product categories in English by number of items sold",
+              "Which sellers have the highest average review score? Only sellers with at least 50 reviews",
+              "How many orders were delivered late (after the estimated date)?"]:
         sql = generate_sql(q, schema_text)
         print("\nQ:", q)
         print("SQL:", sql)
-        print("Result:", run_query(sql)["rows"][:5])
+        try:
+            print("Result:", run_query(sql)["rows"][:5])
+        except Exception as e:
+            print("FAILED:", e)
