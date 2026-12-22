@@ -69,3 +69,4 @@ Keep replies short: max ~10 lines unless I ask for detail. No recaps of what I a
 - Gotchas: psql ignores trailing comments after \gexec (put on own line); connecting to localhost INSIDE the container skips the password (pg_hba trust), so tests use the container IP.
 - Next: decide the next Java foundations topic.
 - Piece 1 run_query done: SQL-level LIMIT wrap with truncated flag, 5s timeout via options, clear error if password missing; tested.
+- Piece 2 get_schema done: parameterized, errors on empty/truncated, includes FK relationships from pg_constraint.

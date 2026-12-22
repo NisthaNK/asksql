@@ -11,3 +11,6 @@ data/
 
 # Secrets
 .env
+
+# Python compiled cache
+__pycache__/
