@@ -1,5 +1,6 @@
 import os
 import psycopg
+import ollama
 from dotenv import load_dotenv
 
 load_dotenv()   # reads your .env file so os.getenv(...) can see the values
@@ -66,6 +67,38 @@ def get_schema(schema: str = "olist") -> str:
 
     return "\n".join(lines)
 
+
+SYSTEM_PROMPT = """You are an expert PostgreSQL analyst.
+Rules:
+- Write ONE PostgreSQL SELECT query that answers the question.
+- Use ONLY the tables and columns in the schema below. Always write schema-qualified names like olist.orders.
+- Use the Relationships section to join tables correctly.
+- Return ONLY the SQL. No explanation, no markdown."""
+
+
+def generate_sql(question: str, schema_text: str) -> str:
+    # 1. Build the message: the schema first, then the question
+    user_message = f"Schema:\n{schema_text}\n\nQuestion: {question}"
+
+    # 2. Send it to the local AI. Two messages: the rules (system) and the request (user)
+    response = ollama.chat(
+        model="qwen2.5-coder:7b",
+        messages=[
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": user_message},
+        ],
+        options={"temperature": 0},     # 0 = consistent answers, same question → same SQL
+    )
+
+    # 3. Take the text of the AI's reply
+    text = response["message"]["content"]
+
+    # 4. Clean it: remove ```sql and ``` fences, then extra spaces/newlines
+    text = text.replace("```sql", "").replace("```", "").strip()
+
+    # 5. Hand back the clean SQL
+    return text
+
 if __name__ == "__main__":
     print(run_query("SELECT count(*) FROM olist.orders"))            # expect 99441
     print(run_query("SELECT * FROM olist.order_items;", max_rows=3)) # expect 3 rows, truncated True
@@ -74,3 +107,11 @@ if __name__ == "__main__":
     except Exception as e:
         print("Timeout works:", e)
     print(get_schema())                                               # expect 9 table lines
+    schema_text = get_schema()
+    for q in ["How many orders are there?",
+              "How many orders were delivered?",
+              "Top 5 states by number of customers"]:
+        sql = generate_sql(q, schema_text)
+        print("\nQ:", q)
+        print("SQL:", sql)
+        print("Result:", run_query(sql)["rows"][:5])
