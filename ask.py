@@ -28,10 +28,28 @@ def run_query(sql: str, max_rows: int = 1000) -> dict:
             return {"columns": columns, "rows": rows[:max_rows], "truncated": truncated}  # hand the result back
 
 
+def get_schema(schema: str = "olist") -> str:
+    sql = f"""
+        SELECT table_name, column_name, data_type
+        FROM information_schema.columns
+        WHERE table_schema = 'olist'
+        ORDER BY table_name, ordinal_position
+    """
+    result = run_query(sql)
+
+    if result["truncated"]: 
+        raise RuntimeError("schema was cut off - increase max_rows")
+    
+    tables = {}                                   # empty dict: table name → list of columns
+    for table, column, dtype in result["rows"]:             # unpack each row into 3 variables
+        if table not in tables:
+            tables[table] = []                    # first time seeing this table: start an empty list
+        tables[table].append(f"{column} {dtype}") # add "id integer" to that table's list
+    lines = []
+    for table, cols in tables.items():             # .items() gives (key, value) pairs
+        lines.append(f"{schema}.{table}({', '.join(cols)})")
+
+    return "\n".join(lines)
+
 if __name__ == "__main__":
-    print(run_query("SELECT count(*) FROM olist.orders"))
-    print(run_query("SELECT * FROM olist.order_items;", max_rows=3))
-    try:
-        run_query("SELECT pg_sleep(6)")          # a query that takes 6 seconds
-    except Exception as e:
-        print("Timeout works:", e)
+    print(get_schema())
