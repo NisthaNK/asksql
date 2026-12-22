@@ -70,3 +70,4 @@ Keep replies short: max ~10 lines unless I ask for detail. No recaps of what I a
 - Next: decide the next Java foundations topic.
 - Piece 1 run_query done: SQL-level LIMIT wrap with truncated flag, 5s timeout via options, clear error if password missing; tested.
 - Piece 2 get_schema done: parameterized, errors on empty/truncated, includes FK relationships from pg_constraint.
+- Piece 3 generate_sql done; first eval run: 2/6 ran correctly; failures are hallucinated columns, wrong table, wrong join path, and a silent semantic bug (customer_id vs customer_unique_id).
