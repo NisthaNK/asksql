@@ -1,0 +1,4 @@
+psycopg[binary]
+ollama
+sqlglot
+python-dotenv

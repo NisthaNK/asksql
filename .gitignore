@@ -6,5 +6,8 @@ target/
 # Olist CSVs (large, from Kaggle)
 data/
 
+# Python virtual environment
+.venv/
+
 # Secrets
 .env

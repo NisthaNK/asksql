@@ -49,6 +49,9 @@ Stage: 1 (Java foundations)
 Done: repo, Hello World, design doc v0.1
 Week 1: database setup done (9 tables, roles, safety tests, one-command rebuild). Next: back to Java foundations (not yet decided what first).
 
+## Current milestone
+ask.py in 5 pieces: (1) run_query, (2) get_schema, (3) generate_sql via Ollama, (4) is_safe via sqlglot, (5) ask() with max 2 retries. I write the code for each piece; you teach and review.
+
 Keep replies short: max ~10 lines unless I ask for detail. No recaps of what I already know. Give hints as bullets.
 
 ## Decisions
@@ -65,3 +68,4 @@ Keep replies short: max ~10 lines unless I ask for detail. No recaps of what I a
 - sql/tests/roles_test.sql: 1 success + 6 expected refusals. scripts/rebuild.sh = down -v, up, 01, 02, 03, tests (PASS/FAIL). Full run passed.
 - Gotchas: psql ignores trailing comments after \gexec (put on own line); connecting to localhost INSIDE the container skips the password (pg_hba trust), so tests use the container IP.
 - Next: decide the next Java foundations topic.
+- Piece 1 run_query done: SQL-level LIMIT wrap with truncated flag, 5s timeout via options, clear error if password missing; tested.
