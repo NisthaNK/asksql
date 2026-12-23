@@ -78,27 +78,30 @@ Rules:
 - Return ONLY the SQL. No explanation, no markdown."""
 
 
-def generate_sql(question: str, schema_text: str) -> str:
-    # 1. Build the message: the schema first, then the question
+def generate_sql(question: str, schema_text: str,
+                 previous_sql: str | None = None, error: str | None = None) -> str:
+    # Normal message: schema + question
     user_message = f"Schema:\n{schema_text}\n\nQuestion: {question}"
 
-    # 2. Send it to the local AI. Two messages: the rules (system) and the request (user)
+    # NEW: on a retry, show the AI its last attempt and what went wrong
+    if previous_sql and error:
+        user_message += (
+            f"\n\nYour previous SQL was:\n{previous_sql}\n\n"
+            f"It failed with this error:\n{error}\n\n"
+            "Write a corrected query. Use only tables and columns from the schema, "
+            "and follow the Relationships section for joins."
+        )
+
     response = ollama.chat(
         model="qwen2.5-coder:7b",
         messages=[
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": user_message},
         ],
-        options={"temperature": 0},     # 0 = consistent answers, same question → same SQL
+        options={"temperature": 0},
     )
-
-    # 3. Take the text of the AI's reply
     text = response["message"]["content"]
-
-    # 4. Clean it: remove ```sql and ``` fences, then extra spaces/newlines
     text = text.replace("```sql", "").replace("```", "").strip()
-
-    # 5. Hand back the clean SQL
     return text
 
 
@@ -178,33 +181,50 @@ def is_safe(sql: str) -> tuple[bool, str]:
 
     return True, "ok"
 
-if __name__ == "__main__":
-    tests = [
-        # (query, should it be allowed?)
-        ("SELECT count(*) FROM olist.orders", True),
-        ("SELECT order_id FROM olist.orders UNION SELECT order_id FROM olist.order_items", True),
-        ("WITH t AS (SELECT * FROM olist.orders) SELECT count(*) FROM t", True),
-        ("", False),
-        ("SELECT 1; DROP TABLE olist.orders", False),
-        ("DELETE FROM olist.orders", False),
-        ("WITH d AS (DELETE FROM olist.orders RETURNING *) SELECT * FROM d", False),
-        ("SELECT * INTO olist.copy FROM olist.orders", False),
-        ("SELECT * FROM olist.orders FOR UPDATE", False),
-        ("SELECT * FROM app.jobs", False),
-        ("SELECT * FROM orders", False),
-        ("SELECT pg_sleep(10)", False),
-        # sneaky tests (from the review)
-        ("SELECT query_to_xml('select * from app.jobs', true, true, '')", False),
-        ("SELECT * FROM otherdb.olist.orders", False),
-        ("SELECT current_setting('data_directory')", False),
-        # realistic queries that must STILL be allowed
-        ("SELECT payment_type, ROUND(AVG(payment_value), 2) FROM olist.order_payments GROUP BY payment_type", True),
-        ("SELECT DATE_TRUNC('month', order_purchase_timestamp) AS m, COUNT(*) FROM olist.orders GROUP BY 1", True),
-        ("SELECT EXTRACT(YEAR FROM order_purchase_timestamp), COUNT(DISTINCT customer_id) FROM olist.orders GROUP BY 1", True),
-        ("SELECT CASE WHEN review_score >= 4 THEN 'good' ELSE 'bad' END, COUNT(*) FROM olist.order_reviews GROUP BY 1", True),
-        ("SELECT seller_id, RANK() OVER (ORDER BY COUNT(*) DESC) FROM olist.order_items GROUP BY seller_id", True),
-    ]
-    for sql, expected in tests:
+
+def ask(question: str, max_attempts: int = 3) -> dict:
+    schema_text = get_schema()                 # get the schema ONCE, before the loop
+    previous_sql, error = None, None           # nothing to correct on the first attempt
+
+    for attempt in range(1, max_attempts + 1): # attempt = 1, 2, 3
+        sql = generate_sql(question, schema_text, previous_sql, error)
+
+        # Safety guard: if blocked, tell the AI why and try again
         ok, reason = is_safe(sql)
-        status = "PASS" if ok == expected else "FAIL"
-        print(f"{status} | {reason} | {sql}")
+        if not ok:
+            print(f"  attempt {attempt} blocked: {reason}")
+            previous_sql, error = sql, f"Blocked by safety check: {reason}"
+            continue                           # skip to the next attempt
+
+        # Run it: if Postgres errors, tell the AI the error and try again
+        try:
+            result = run_query(sql)
+            return {"question": question, "ok": True, "attempts": attempt,
+                    "sql": sql, "result": result}
+        except psycopg.Error as e:
+            print(f"  attempt {attempt} failed: {str(e).splitlines()[0]}")
+            previous_sql, error = sql, str(e)
+
+    # All attempts used up: return a clear failure (don't crash)
+    return {"question": question, "ok": False, "attempts": max_attempts,
+            "sql": previous_sql, "error": error}
+
+
+if __name__ == "__main__":
+    questions = [
+        "Top 5 states by number of customers",
+        "Which city has the most customers?",
+        "Average order value by payment type",
+        "Top 5 product categories in English by number of items sold",
+        "Which sellers have the highest average review score? Only sellers with at least 50 reviews",
+        "How many orders were delivered late (after the estimated date)?",
+    ]
+    for q in questions:
+        print("\nQ:", q)
+        answer = ask(q)
+        print("OK:", answer["ok"], "| attempts:", answer["attempts"])
+        print("SQL:", answer["sql"])
+        if answer["ok"]:
+            print("Rows:", answer["result"]["rows"][:5])
+        else:
+            print("Last error:", answer["error"].splitlines()[0])
