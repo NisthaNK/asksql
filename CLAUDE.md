@@ -72,3 +72,5 @@ Keep replies short: max ~10 lines unless I ask for detail. No recaps of what I a
 - Piece 2 get_schema done: parameterized, errors on empty/truncated, includes FK relationships from pg_constraint.
 - Piece 3 generate_sql done; first eval run: 2/6 ran correctly; failures are hallucinated columns, wrong table, wrong join path, and a silent semantic bug (customer_id vs customer_unique_id).
 - Piece 4 is_safe done with sqlglot: 8 checks, 12 test cases pass.
+- is_safe review fixes: function allow-list (exp.Func + sql_name) instead of block-list; 3-part names blocked via table.catalog; added 3 sneaky tests + 5 realistic must-pass queries. 20/20 pass (e397e65).
+- Next: Piece 5 ask() with retries (generate_sql takes previous SQL + error).
