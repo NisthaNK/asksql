@@ -189,6 +189,12 @@ def ask(question: str, max_attempts: int = 3) -> dict:
     for attempt in range(1, max_attempts + 1): # attempt = 1, 2, 3
         sql = generate_sql(question, schema_text, previous_sql, error)
 
+        # Early stop: same SQL as last time means the AI is stuck, so retrying won't help
+        if sql == previous_sql:
+            print(f"  attempt {attempt}: model repeated the same SQL, stopping")
+            return {"question": question, "ok": False, "attempts": attempt,
+                    "sql": sql, "error": "model repeated the same SQL"}
+
         # Safety guard: if blocked, tell the AI why and try again
         ok, reason = is_safe(sql)
         if not ok:

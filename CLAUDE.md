@@ -47,7 +47,8 @@ Docker Compose, GitHub Actions, k6, AWS later. No LangChain/LangGraph. Conversat
 ## Current status
 Stage: 1 (Java foundations)
 Done: repo, Hello World, design doc v0.1
-Week 1: database setup done (9 tables, roles, safety tests, one-command rebuild). Next: back to Java foundations (not yet decided what first).
+Week 1: database setup done (9 tables, roles, safety tests, one-command rebuild).
+Next: FastAPI POST /ask
 
 ## Current milestone
 ask.py in 5 pieces: (1) run_query, (2) get_schema, (3) generate_sql via Ollama, (4) is_safe via sqlglot, (5) ask() with max 2 retries. I write the code for each piece; you teach and review.
@@ -73,4 +74,4 @@ Keep replies short: max ~10 lines unless I ask for detail. No recaps of what I a
 - Piece 3 generate_sql done; first eval run: 2/6 ran correctly; failures are hallucinated columns, wrong table, wrong join path, and a silent semantic bug (customer_id vs customer_unique_id).
 - Piece 4 is_safe done with sqlglot: 8 checks, 12 test cases pass.
 - is_safe review fixes: function allow-list (exp.Func + sql_name) instead of block-list; 3-part names blocked via table.catalog; added 3 sneaky tests + 5 realistic must-pass queries. 20/20 pass (e397e65).
-- Next: Piece 5 ask() with retries (generate_sql takes previous SQL + error).
+- Piece 5 done: ask() with self-correcting retries and early stop on repeated SQL. Eval run 2: ran 5/6, correct 2/6. Lessons in evals/notes.md.
