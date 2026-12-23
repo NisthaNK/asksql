@@ -1,6 +1,8 @@
 import os
 import psycopg
 import ollama
+import sqlglot
+from sqlglot import exp
 from dotenv import load_dotenv
 
 load_dotenv()   # reads your .env file so os.getenv(...) can see the values
@@ -99,25 +101,78 @@ def generate_sql(question: str, schema_text: str) -> str:
     # 5. Hand back the clean SQL
     return text
 
-if __name__ == "__main__":
-    print(run_query("SELECT count(*) FROM olist.orders"))
-    print(run_query("SELECT * FROM olist.order_items;", max_rows=3))
-    try:
-        run_query("SELECT pg_sleep(6)")
-    except Exception as e:
-        print("Timeout works:", e)
-    print(get_schema())
 
-    schema_text = get_schema()          # ← this line creates schema_text BEFORE the loop uses it
-    for q in ["Which city has the most customers?",
-              "Average order value by payment type",
-              "Top 5 product categories in English by number of items sold",
-              "Which sellers have the highest average review score? Only sellers with at least 50 reviews",
-              "How many orders were delivered late (after the estimated date)?"]:
-        sql = generate_sql(q, schema_text)
-        print("\nQ:", q)
-        print("SQL:", sql)
-        try:
-            print("Result:", run_query(sql)["rows"][:5])
-        except Exception as e:
-            print("FAILED:", e)
+ALLOWED_SCHEMA = "olist"
+BLOCKED_FUNCTIONS = {"pg_sleep", "pg_read_file", "pg_read_binary_file", "pg_ls_dir",
+                     "pg_terminate_backend", "pg_cancel_backend", "set_config",
+                     "dblink", "lo_import", "lo_export"}
+
+
+def is_safe(sql: str) -> tuple[bool, str]:
+    # Check 1: empty input
+    if not sql or not sql.strip():
+        return False, "empty query"
+
+    # Check 2: can sqlglot understand it? (builds the tree)
+    try:
+        statements = [s for s in sqlglot.parse(sql, read="postgres") if s is not None]
+    except sqlglot.errors.ParseError as e:
+        return False, f"could not parse SQL: {e}"
+
+    # Check 3: exactly one command (blocks "SELECT 1; DROP TABLE ...")
+    if len(statements) != 1:
+        return False, f"expected exactly 1 statement, got {len(statements)}"
+    tree = statements[0]
+
+    # Check 4: the command must be a read query (SELECT or UNION of SELECTs)
+    if not isinstance(tree, exp.Query):
+        return False, f"only SELECT queries are allowed, got {tree.key.upper()}"
+
+    # Check 5: no write hidden anywhere inside (e.g. inside a WITH block)
+    if tree.find(exp.Insert, exp.Update, exp.Delete, exp.Merge):
+        return False, "query contains a hidden write (INSERT/UPDATE/DELETE/MERGE)"
+
+    # Check 6: no SELECT ... INTO (creates a table) and no FOR UPDATE (locks rows)
+    for select in tree.find_all(exp.Select):
+        if select.args.get("into"):
+            return False, "SELECT ... INTO creates a table; not allowed"
+        if select.args.get("locks"):
+            return False, "SELECT ... FOR UPDATE/SHARE locks rows; not allowed"
+
+    # Check 7: every table must be olist.<table>
+    #          (names defined in a WITH block are temporary, so they're allowed)
+    cte_names = {cte.alias_or_name for cte in tree.find_all(exp.CTE)}
+    for table in tree.find_all(exp.Table):
+        if not table.db and table.name in cte_names:
+            continue
+        if table.db != ALLOWED_SCHEMA:
+            return False, f"table '{table.sql()}' is not allowed; use {ALLOWED_SCHEMA}.<table>"
+
+    # Check 8: no dangerous functions
+    for func in tree.find_all(exp.Anonymous):
+        if func.name.lower() in BLOCKED_FUNCTIONS:
+            return False, f"function {func.name} is not allowed"
+
+    # Passed every check
+    return True, "ok"
+
+if __name__ == "__main__":
+    tests = [
+        # (query, should it be allowed?)
+        ("SELECT count(*) FROM olist.orders", True),
+        ("SELECT order_id FROM olist.orders UNION SELECT order_id FROM olist.order_items", True),
+        ("WITH t AS (SELECT * FROM olist.orders) SELECT count(*) FROM t", True),
+        ("", False),
+        ("SELECT 1; DROP TABLE olist.orders", False),
+        ("DELETE FROM olist.orders", False),
+        ("WITH d AS (DELETE FROM olist.orders RETURNING *) SELECT * FROM d", False),
+        ("SELECT * INTO olist.copy FROM olist.orders", False),
+        ("SELECT * FROM olist.orders FOR UPDATE", False),
+        ("SELECT * FROM app.jobs", False),
+        ("SELECT * FROM orders", False),
+        ("SELECT pg_sleep(10)", False),
+    ]
+    for sql, expected in tests:
+        ok, reason = is_safe(sql)
+        status = "PASS" if ok == expected else "FAIL"
+        print(f"{status} | {reason} | {sql}")
