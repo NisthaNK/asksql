@@ -46,7 +46,7 @@ Also: Docker Compose, GitHub Actions, AWS later. No LangChain/LangGraph. Convers
 6 Caching + messaging | 7 Ship it | 8 System design | 9 AI engineering | 10 Extras
 
 ## Current status
-Done: repo, Hello World, design doc v0.1
+Done: repo, design doc v0.1
 Week 1: database setup done (9 tables, roles, safety tests, one-command rebuild).
 Next: FastAPI POST /ask
 
