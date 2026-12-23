@@ -103,9 +103,30 @@ def generate_sql(question: str, schema_text: str) -> str:
 
 
 ALLOWED_SCHEMA = "olist"
-BLOCKED_FUNCTIONS = {"pg_sleep", "pg_read_file", "pg_read_binary_file", "pg_ls_dir",
-                     "pg_terminate_backend", "pg_cancel_backend", "set_config",
-                     "dblink", "lo_import", "lo_export"}
+
+# Allow-list: ONLY these functions may appear. Everything else is blocked.
+ALLOWED_FUNCTIONS = {
+    # counting and maths
+    "COUNT", "SUM", "AVG", "MIN", "MAX", "ROUND", "ABS", "CEIL", "FLOOR",
+    "STDDEV", "STDDEV_SAMP", "STDDEV_POP", "VARIANCE",
+    # text
+    "LOWER", "UPPER", "LENGTH", "TRIM", "SUBSTRING", "CONCAT", "REPLACE",
+    # dates
+    "EXTRACT", "DATE_TRUNC", "TIMESTAMP_TRUNC", "DATE_PART", "AGE", "NOW",
+    "CURRENT_DATE", "CURRENT_TIMESTAMP", "TO_CHAR",
+    # logic and types
+    "COALESCE", "NULLIF", "CAST", "TRY_CAST", "CASE", "IF", "GREATEST", "LEAST",
+    # ranking
+    "ROW_NUMBER", "RANK", "DENSE_RANK", "PERCENTILE_CONT", "PERCENTILE_DISC",
+}
+
+
+def function_name(func: exp.Func) -> str:
+    # sqlglot stores functions it doesn't know (like pg_sleep) as "Anonymous" with the real name in .name;
+    # functions it knows (like COUNT) give their SQL name through sql_name()
+    if isinstance(func, exp.Anonymous):
+        return func.name.upper()
+    return func.sql_name().upper()
 
 
 def is_safe(sql: str) -> tuple[bool, str]:
@@ -119,41 +140,42 @@ def is_safe(sql: str) -> tuple[bool, str]:
     except sqlglot.errors.ParseError as e:
         return False, f"could not parse SQL: {e}"
 
-    # Check 3: exactly one command (blocks "SELECT 1; DROP TABLE ...")
+    # Check 3: exactly one command
     if len(statements) != 1:
         return False, f"expected exactly 1 statement, got {len(statements)}"
     tree = statements[0]
 
-    # Check 4: the command must be a read query (SELECT or UNION of SELECTs)
+    # Check 4: must be a read query (SELECT, or UNION of SELECTs)
     if not isinstance(tree, exp.Query):
         return False, f"only SELECT queries are allowed, got {tree.key.upper()}"
 
-    # Check 5: no write hidden anywhere inside (e.g. inside a WITH block)
+    # Check 5: no write hidden anywhere inside
     if tree.find(exp.Insert, exp.Update, exp.Delete, exp.Merge):
         return False, "query contains a hidden write (INSERT/UPDATE/DELETE/MERGE)"
 
-    # Check 6: no SELECT ... INTO (creates a table) and no FOR UPDATE (locks rows)
+    # Check 6: no SELECT ... INTO and no FOR UPDATE
     for select in tree.find_all(exp.Select):
         if select.args.get("into"):
             return False, "SELECT ... INTO creates a table; not allowed"
         if select.args.get("locks"):
             return False, "SELECT ... FOR UPDATE/SHARE locks rows; not allowed"
 
-    # Check 7: every table must be olist.<table>
-    #          (names defined in a WITH block are temporary, so they're allowed)
+    # Check 7: every table must be exactly olist.<table>
     cte_names = {cte.alias_or_name for cte in tree.find_all(exp.CTE)}
     for table in tree.find_all(exp.Table):
+        if table.catalog:                                   # NEW: blocks otherdb.olist.orders
+            return False, f"table '{table.sql()}' uses a 3-part name; use {ALLOWED_SCHEMA}.<table>"
         if not table.db and table.name in cte_names:
-            continue
+            continue                                        # a temporary WITH-name, allowed
         if table.db != ALLOWED_SCHEMA:
             return False, f"table '{table.sql()}' is not allowed; use {ALLOWED_SCHEMA}.<table>"
 
-    # Check 8: no dangerous functions
-    for func in tree.find_all(exp.Anonymous):
-        if func.name.lower() in BLOCKED_FUNCTIONS:
-            return False, f"function {func.name} is not allowed"
+    # Check 8 (NEW): every function must be on the allow-list
+    for func in tree.find_all(exp.Func):                   # exp.Func = ALL functions, known or unknown
+        name = function_name(func)
+        if name not in ALLOWED_FUNCTIONS:
+            return False, f"function {name} is not allowed"
 
-    # Passed every check
     return True, "ok"
 
 if __name__ == "__main__":
@@ -171,6 +193,16 @@ if __name__ == "__main__":
         ("SELECT * FROM app.jobs", False),
         ("SELECT * FROM orders", False),
         ("SELECT pg_sleep(10)", False),
+        # sneaky tests (from the review)
+        ("SELECT query_to_xml('select * from app.jobs', true, true, '')", False),
+        ("SELECT * FROM otherdb.olist.orders", False),
+        ("SELECT current_setting('data_directory')", False),
+        # realistic queries that must STILL be allowed
+        ("SELECT payment_type, ROUND(AVG(payment_value), 2) FROM olist.order_payments GROUP BY payment_type", True),
+        ("SELECT DATE_TRUNC('month', order_purchase_timestamp) AS m, COUNT(*) FROM olist.orders GROUP BY 1", True),
+        ("SELECT EXTRACT(YEAR FROM order_purchase_timestamp), COUNT(DISTINCT customer_id) FROM olist.orders GROUP BY 1", True),
+        ("SELECT CASE WHEN review_score >= 4 THEN 'good' ELSE 'bad' END, COUNT(*) FROM olist.order_reviews GROUP BY 1", True),
+        ("SELECT seller_id, RANK() OVER (ORDER BY COUNT(*) DESC) FROM olist.order_items GROUP BY seller_id", True),
     ]
     for sql, expected in tests:
         ok, reason = is_safe(sql)
