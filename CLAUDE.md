@@ -3,14 +3,14 @@
 ## Who I am
 - Nistha, IIT KGP '26 (Chemical). Working at Standard Chartered, moving into SDE / backend roles.
 - I'm LEARNING backend engineering through this project. The goal is understanding, not speed.
-- Mac (Apple chip), VS Code, Java 21, Maven, Docker Desktop, GitHub CLI.
+- Mac (Apple chip), VS Code, Python 3, Docker Desktop, GitHub CLI.
 
 ## How to work with me (most important)
 - Do NOT write feature code unless I explicitly say "write it".
 - When I ask how to do something: explain the concept first (what, why, tiny example),
   then give hints and point to official docs. Let me write the code.
 - When I share code: review it by severity (bug > security > design > style). Don't rewrite it.
-- You MAY write: boilerplate (Dockerfile, compose, CI YAML, pom.xml deps), test data, seed SQL, tests I ask for.
+- You MAY write: boilerplate (Dockerfile, compose, CI YAML, requirements.txt deps), test data, seed SQL, tests I ask for.
 - I'm new to SQL and Postgres. For database setup (schemas, tables, load scripts, roles) you may write the SQL yourself, but put a plain-English comment on every line, and after each step explain it like I'm a beginner using small examples. Keep other replies short.
 - Explain every command before running it. Never run destructive commands without my OK.
 - Plain language. Define new terms. Short answers. One question at a time.
@@ -21,8 +21,9 @@ AskSQL: natural-language business analytics API. User asks in English, gets a co
 Flow: question -> schema + metric definitions -> LLM writes SQL -> safety guard -> read-only DB -> result (+ chart hint).
 
 ## Stack
-Java 21, Spring Boot, Postgres, Flyway, Redis, Ollama (local LLM), JSqlParser, Testcontainers,
-Docker Compose, GitHub Actions, k6, AWS later. No LangChain/LangGraph. Conversation state in Postgres.
+Python 3, FastAPI, PostgreSQL 16 (Docker), psycopg, sqlglot, Ollama (local LLM).
+Later: Redis, pytest, k6, Langfuse.
+Also: Docker Compose, GitHub Actions, AWS later. No LangChain/LangGraph. Conversation state in Postgres.
 
 ## Architecture (see docs/design.md)
 - API: POST /queries -> jobId, GET /queries/{id}, GET /schema
@@ -41,11 +42,10 @@ Docker Compose, GitHub Actions, k6, AWS later. No LangChain/LangGraph. Conversat
 5. Log tokens, latency, cost per LLM call.
 
 ## Roadmap stages
-1 Java foundations | 2 Design (LLD) | 3 Spring Boot | 4 Databases | 5 Security + testing
+1 Python foundations | 2 Design (LLD) | 3 FastAPI | 4 Databases | 5 Security + testing
 6 Caching + messaging | 7 Ship it | 8 System design | 9 AI engineering | 10 Extras
 
 ## Current status
-Stage: 1 (Java foundations)
 Done: repo, Hello World, design doc v0.1
 Week 1: database setup done (9 tables, roles, safety tests, one-command rebuild).
 Next: FastAPI POST /ask
@@ -61,6 +61,7 @@ Keep replies short: max ~10 lines unless I ask for detail. No recaps of what I a
 - sql/03_roles.sql = read-only role analyst_ro + grants + REVOKE TEMPORARY and CONNECT FROM PUBLIC
 - Timestamps: TIMESTAMP (no TZ — source data has none)
 - Before /clear: update Progress log + Decisions
+- AskSQL is Python/FastAPI end to end. Java/Spring Boot is reserved for a separate future project (event-driven microservices saga).
 
 ## Progress log
 - All 9 Olist tables built and loaded; full rebuild test passed; pushed (a82461a).
@@ -68,7 +69,6 @@ Keep replies short: max ~10 lines unless I ask for detail. No recaps of what I a
 - 03_roles.sql done: analyst_ro (password from .env ANALYST_RO_PASSWORD, passed with psql -v). SELECT only on olist; no access to app; no TEMP; ALTER DEFAULT PRIVILEGES covers future olist tables (verified).
 - sql/tests/roles_test.sql: 1 success + 6 expected refusals. scripts/rebuild.sh = down -v, up, 01, 02, 03, tests (PASS/FAIL). Full run passed.
 - Gotchas: psql ignores trailing comments after \gexec (put on own line); connecting to localhost INSIDE the container skips the password (pg_hba trust), so tests use the container IP.
-- Next: decide the next Java foundations topic.
 - Piece 1 run_query done: SQL-level LIMIT wrap with truncated flag, 5s timeout via options, clear error if password missing; tested.
 - Piece 2 get_schema done: parameterized, errors on empty/truncated, includes FK relationships from pg_constraint.
 - Piece 3 generate_sql done; first eval run: 2/6 ran correctly; failures are hallucinated columns, wrong table, wrong join path, and a silent semantic bug (customer_id vs customer_unique_id).
