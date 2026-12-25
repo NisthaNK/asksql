@@ -46,9 +46,26 @@ Also: Docker Compose, GitHub Actions, AWS later. No LangChain/LangGraph. Convers
 6 Caching + messaging | 7 Ship it | 8 System design | 9 AI engineering | 10 Extras
 
 ## Current status
-Done: repo, design doc v0.1
-Week 1: database setup done (9 tables, roles, safety tests, one-command rebuild).
-Next: FastAPI POST /ask
+v1 Week 1: sync POST /ask
+
+## v1 plan
+- Week 1: sync POST /ask + pytest
+- Week 2: async POST /queries, GET /queries/{id}, worker with SKIP LOCKED + leases (jobs table in app schema)
+- Week 3: eval set ~30 questions with gold SQL + hostile/injection cases; baseline accuracy
+- Week 4: metrics.yml + few-shot + join hints; re-measure
+- Week 5: GitHub Actions CI + one-command docker compose (db, api, worker)
+- Week 6: README with diagram, demo GIF, accuracy before/after, p95 latency, 0/N unsafe
+
+## v2 (later)
+- JWT
+- Redis rate limiter
+- Row-level security
+- Langfuse
+- MCP
+- k6
+- Follow-up questions
+
+After v1: Java ledger project.
 
 ## Current milestone
 ask.py in 5 pieces: (1) run_query, (2) get_schema, (3) generate_sql via Ollama, (4) is_safe via sqlglot, (5) ask() with max 2 retries. I write the code for each piece; you teach and review.
