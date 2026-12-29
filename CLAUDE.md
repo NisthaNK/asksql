@@ -78,6 +78,7 @@ Keep replies short: max ~10 lines unless I ask for detail. No recaps of what I a
 - sql/03_roles.sql = read-only role analyst_ro + grants + REVOKE TEMPORARY and CONNECT FROM PUBLIC
 - Timestamps: TIMESTAMP (no TZ — source data has none)
 - Before /clear: update Progress log + Decisions
+- Money (Decimal) is returned as a JSON string to keep exact precision.
 - AskSQL is Python/FastAPI end to end. Java/Spring Boot is reserved for a separate future project (event-driven microservices saga).
 
 ## Progress log
@@ -93,5 +94,5 @@ Keep replies short: max ~10 lines unless I ask for detail. No recaps of what I a
 - is_safe review fixes: function allow-list (exp.Func + sql_name) instead of block-list; 3-part names blocked via table.catalog; added 3 sneaky tests + 5 realistic must-pass queries. 20/20 pass (e397e65).
 - Piece 5 done: ask() with self-correcting retries and early stop on repeated SQL. Eval run 2: ran 5/6, correct 2/6. Lessons in evals/notes.md.
 - Week 1 api.py: POST /ask (Pydantic AskRequest/AskResponse), GET /health. 503 when DB/Ollama down; 200 + ok=false when AI can't produce working SQL (request was valid). Sync def (ask() blocks).
-- Open from api.py review: (1) ask() catches psycopg.Error, so DB-down mid-loop becomes ok=false not 503 (keep QueryCanceled retryable); (2) ollama.ResponseError (model not pulled) -> uncaught 500; (3) Decimal serializes as string in JSON.
+- api.py review fixes: ask() retries on QueryCanceled + bad SQL but re-raises other OperationalError (DB down -> 503); api.py maps ollama.ResponseError (e.g. model not pulled) to 503; HTTPExceptions use "from None".
 - Next: move is_safe and run_query tests into pytest.

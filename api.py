@@ -1,6 +1,7 @@
 from typing import Any
 
 import psycopg
+import ollama
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
@@ -37,9 +38,14 @@ def ask_endpoint(body: AskRequest):
     try:
         result = ask(body.question)
     except psycopg.OperationalError:
-        raise HTTPException(status_code=503, detail="Database is not reachable. Is Docker running?")
+        raise HTTPException(status_code=503, detail="Database is not reachable. Is Docker running?") from None
     except ConnectionError:
-        raise HTTPException(status_code=503, detail="Ollama is not reachable. Is the Ollama app running?")
+        raise HTTPException(status_code=503, detail="Ollama is not reachable. Is the Ollama app running?") from None
+    except ollama.ResponseError as e:                  # Ollama is running but refused, e.g. model not pulled
+        raise HTTPException(
+            status_code=503,
+            detail=f"Ollama error: {e.error}. If the model is missing, try: ollama pull qwen2.5-coder:7b",
+        ) from None
 
     # Success: flatten the inner result dict into the receipt
     if result["ok"]:

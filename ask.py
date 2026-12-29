@@ -207,7 +207,12 @@ def ask(question: str, max_attempts: int = 3) -> dict:
             result = run_query(sql)
             return {"question": question, "ok": True, "attempts": attempt,
                     "sql": sql, "result": result}
-        except psycopg.Error as e:
+        except psycopg.errors.QueryCanceled as e:      # timeout: AI can try a cheaper query (must come first: it's a subclass of OperationalError)
+            print(f"  attempt {attempt} timed out: {str(e).splitlines()[0]}")
+            previous_sql, error = sql, str(e)
+        except psycopg.OperationalError:               # connection lost / DB down: not the AI's fault
+            raise                                      # let api.py turn it into a 503
+        except psycopg.Error as e:                     # bad SQL (wrong column, etc.): AI can fix it
             print(f"  attempt {attempt} failed: {str(e).splitlines()[0]}")
             previous_sql, error = sql, str(e)
 
