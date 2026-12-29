@@ -68,7 +68,7 @@ v1 Week 1: sync POST /ask
 After v1: Java ledger project.
 
 ## Current milestone
-ask.py in 5 pieces: (1) run_query, (2) get_schema, (3) generate_sql via Ollama, (4) is_safe via sqlglot, (5) ask() with max 2 retries. I write the code for each piece; you teach and review.
+Week 1: api.py done; now pytest for is_safe and run_query. I write the code; you teach and review.
 
 Keep replies short: max ~10 lines unless I ask for detail. No recaps of what I already know. Give hints as bullets.
 
@@ -92,3 +92,6 @@ Keep replies short: max ~10 lines unless I ask for detail. No recaps of what I a
 - Piece 4 is_safe done with sqlglot: 8 checks, 12 test cases pass.
 - is_safe review fixes: function allow-list (exp.Func + sql_name) instead of block-list; 3-part names blocked via table.catalog; added 3 sneaky tests + 5 realistic must-pass queries. 20/20 pass (e397e65).
 - Piece 5 done: ask() with self-correcting retries and early stop on repeated SQL. Eval run 2: ran 5/6, correct 2/6. Lessons in evals/notes.md.
+- Week 1 api.py: POST /ask (Pydantic AskRequest/AskResponse), GET /health. 503 when DB/Ollama down; 200 + ok=false when AI can't produce working SQL (request was valid). Sync def (ask() blocks).
+- Open from api.py review: (1) ask() catches psycopg.Error, so DB-down mid-loop becomes ok=false not 503 (keep QueryCanceled retryable); (2) ollama.ResponseError (model not pulled) -> uncaught 500; (3) Decimal serializes as string in JSON.
+- Next: move is_safe and run_query tests into pytest.
