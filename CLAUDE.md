@@ -95,4 +95,5 @@ Keep replies short: max ~10 lines unless I ask for detail. No recaps of what I a
 - Piece 5 done: ask() with self-correcting retries and early stop on repeated SQL. Eval run 2: ran 5/6, correct 2/6. Lessons in evals/notes.md.
 - Week 1 api.py: POST /ask (Pydantic AskRequest/AskResponse), GET /health. 503 when DB/Ollama down; 200 + ok=false when AI can't produce working SQL (request was valid). Sync def (ask() blocks).
 - api.py review fixes: ask() retries on QueryCanceled + bad SQL but re-raises other OperationalError (DB down -> 503); api.py maps ollama.ResponseError (e.g. model not pulled) to 503; HTTPExceptions use "from None".
-- Next: move is_safe and run_query tests into pytest.
+- pytest added: tests/test_is_safe.py (20 parametrized cases, ids, assert message), pytest.ini (pythonpath = ., "db" marker). 20/20 pass (def204a).
+- Next: tests/test_run_query.py (@pytest.mark.db): row limit + truncated, 5s timeout, refuses without password.
