@@ -3,3 +3,4 @@ ollama
 sqlglot
 python-dotenv
 fastapi[standard]
+pytest
