@@ -7,11 +7,11 @@ from dotenv import load_dotenv
 
 load_dotenv()   # reads your .env file so os.getenv(...) can see the values
 
-password = os.getenv("ANALYST_RO_PASSWORD")
-if not password:
-    raise RuntimeError("ANALYST_RO_PASSWORD is not set — check your .env file")
-
 def run_query(sql: str, max_rows: int = 1000, params: tuple | None = None) -> dict:
+    password = os.getenv("ANALYST_RO_PASSWORD")                 # read the password fresh on every call
+    if not password:                                            # missing or empty -> refuse before connecting
+        raise RuntimeError("ANALYST_RO_PASSWORD is not set — check your .env file")
+
     inner = sql.strip().rstrip(";").strip()                     # drop spaces and a trailing semicolon
     wrapped = f"SELECT * FROM (\n{inner}\n) AS q LIMIT {max_rows + 1}"  # Postgres stops after max_rows+1 rows
 

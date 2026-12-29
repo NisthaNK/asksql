@@ -96,4 +96,6 @@ Keep replies short: max ~10 lines unless I ask for detail. No recaps of what I a
 - Week 1 api.py: POST /ask (Pydantic AskRequest/AskResponse), GET /health. 503 when DB/Ollama down; 200 + ok=false when AI can't produce working SQL (request was valid). Sync def (ask() blocks).
 - api.py review fixes: ask() retries on QueryCanceled + bad SQL but re-raises other OperationalError (DB down -> 503); api.py maps ollama.ResponseError (e.g. model not pulled) to 503; HTTPExceptions use "from None".
 - pytest added: tests/test_is_safe.py (20 parametrized cases, ids, assert message), pytest.ini (pythonpath = ., "db" marker). 20/20 pass (def204a).
-- Next: tests/test_run_query.py (@pytest.mark.db): row limit + truncated, 5s timeout, refuses without password.
+- Password check moved from import time into run_query (os.getenv per call), so it's testable and importing ask.py no longer needs .env.
+- tests/test_run_query.py (@pytest.mark.db): truncated, exact-limit edge case, 5s timeout. tests/test_config.py (not db): run_query refuses without password (monkeypatch.delenv). 24/24 pass. Run without Docker: pytest -m "not db".
+- Next: Week 1 done after this; Week 2 = async POST /queries + jobs table + worker.
