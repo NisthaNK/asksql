@@ -10,7 +10,7 @@ client = TestClient(app)        # a fake browser: calls the API in memory, no se
 
 @pytest.mark.db
 def test_post_returns_202_and_id():
-    r = client.post("/queries", json={"question": "How many orders are there?"})
+    r = client.post("/queries", json={"question": "[pytest] How many orders are there?"})
     assert r.status_code == 202
     body = r.json()
     assert isinstance(body["id"], int)
@@ -19,12 +19,12 @@ def test_post_returns_202_and_id():
 
 @pytest.mark.db
 def test_get_new_job_shows_queued():
-    job_id = client.post("/queries", json={"question": "How many sellers are there?"}).json()["id"]
+    job_id = client.post("/queries", json={"question": "[pytest] How many sellers are there?"}).json()["id"]
     r = client.get(f"/queries/{job_id}")
     assert r.status_code == 200
     body = r.json()
     assert body["status"] == "queued"
-    assert body["question"] == "How many sellers are there?"
+    assert body["question"] == "[pytest] How many sellers are there?"
     assert body["sql"] is None and body["rows"] is None and body["error"] is None   # worker hasn't run
     assert "worker_id" not in body and "locked_until" not in body                   # internal fields stay hidden
 

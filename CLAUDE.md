@@ -82,6 +82,9 @@ Keep replies short: max ~10 lines unless I ask for detail. No recaps of what I a
 - sql/04_jobs.sql = app.jobs + partial indexes + role app_rw. Separate role because the API/worker must write jobs, but the AI's SQL runs as analyst_ro; keeping them apart means a bad query can never touch the queue, and a bug in app code can never touch olist.
 - No user_id on app.jobs yet: there are no users until auth (JWT) in v2; add it then.
 - App timestamps use TIMESTAMPTZ (our own data); the TIMESTAMP rule is only for Olist source data.
+- Worker retries: no job-level retry when the AI fails (ask() already self-corrects up to 3 times; retrying would repeat the same failure) -> fail_job. Infrastructure failures (DB down, Ollama down, model missing) -> requeue_job, up to max_attempts (3), then failed.
+- Lease = 2 minutes (LEASE_SECONDS in jobs.py), longer than a normal ask(). No lease renewal (heartbeat) yet; if a job outlives its lease, the guard (status + worker_id + attempts) discards the stale result.
+- Test isolation: test jobs start with "[pytest]"; conftest deletes them as the admin user (app_rw can't DELETE). isolated_queue locks all other queued rows so SKIP LOCKED hides them from claim_job.
 - AskSQL is Python/FastAPI end to end. Java/Spring Boot is reserved for a separate future project (event-driven microservices saga).
 
 ## Progress log
@@ -106,5 +109,6 @@ Keep replies short: max ~10 lines unless I ask for detail. No recaps of what I a
 - Gotcha: psql \c :'var' keeps the quotes literally; pass a no-space URI (postgresql://user:pw@host/db) and use \c :var.
 - Week 2 Piece 2: jobs.py (connect() as app_rw with dict_row + 5s timeout, password checked per call; create_job, get_job). api.py: POST /queries -> 202 {id, status, created_at}; GET /queries/{job_id} -> 200/404, unpacks result jsonb into columns/rows/truncated, hides worker_id/locked_until; job_id limited to 1..BIGINT max (else 422, not 500); 503 if DB down. tests/test_jobs_api.py: 3 db + 2 validation tests. pytest 29/29.
 - Contract: worker stores result jsonb as run_query's dict {"columns", "rows", "truncated"}.
-- Open: API tests leave queued rows in app.jobs; once the worker exists it would run them through Ollama (and could flip "queued" before the GET test). Fix with the worker: test questions prefixed "[pytest]" + session fixture that deletes them as admin.
-- Next: Week 2 Piece 3 = worker (claim with FOR UPDATE SKIP LOCKED + lease, run ask(), store result).
+- Week 2 Piece 3: jobs.py claim_job (UPDATE ... WHERE id = (SELECT ... FOR UPDATE SKIP LOCKED), optional conn), complete_job / fail_job / requeue_job (guarded: status='running' AND worker_id AND attempts; return bool), requeue_expired (janitor). worker.py: janitor -> claim -> ask -> complete/fail/requeue, DB-down backoff 5s, Ctrl+C clean exit. tests/conftest.py (admin cleanup of [pytest] rows, db tests only; isolated_queue). tests/test_worker_sql.py: SKIP LOCKED, guard wrong/right worker (Decimal/date stored as strings), janitor, out of attempts. pytest 34/34; -m "not db" 23 pass. Worker not run yet.
+- Don't run pytest while a worker is running (it could claim test jobs).
+- Next: run worker.py by hand end to end (POST /queries -> worker -> GET shows succeeded); then Week 3 eval set.
