@@ -38,8 +38,12 @@ by generating SQL with an LLM, checking it is safe, and running it.
 
 ## Data model (first draft)
 - users(id, email, password_hash, role, created_at)
-- query_jobs(id, user_id, question, generated_sql, status, result_json,
-  error, attempts, created_at, updated_at)
+- app.jobs(id, question, status, sql, result, error, attempts, max_attempts,
+  worker_id, locked_until, created_at, started_at, finished_at)
+  - status: queued | running | succeeded | failed. Built in sql/04_jobs.sql.
+  - Partial indexes: (created_at) WHERE status = 'queued' for the worker;
+    (locked_until) WHERE status = 'running' for the janitor.
+  - Accessed only by role app_rw (SELECT, INSERT, UPDATE). user_id comes in v2 with auth.
 
 ## API (first draft)
 - POST /queries        {question} → {jobId}

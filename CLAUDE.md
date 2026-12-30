@@ -79,6 +79,9 @@ Keep replies short: max ~10 lines unless I ask for detail. No recaps of what I a
 - Timestamps: TIMESTAMP (no TZ — source data has none)
 - Before /clear: update Progress log + Decisions
 - Money (Decimal) is returned as a JSON string to keep exact precision.
+- sql/04_jobs.sql = app.jobs + partial indexes + role app_rw. Separate role because the API/worker must write jobs, but the AI's SQL runs as analyst_ro; keeping them apart means a bad query can never touch the queue, and a bug in app code can never touch olist.
+- No user_id on app.jobs yet: there are no users until auth (JWT) in v2; add it then.
+- App timestamps use TIMESTAMPTZ (our own data); the TIMESTAMP rule is only for Olist source data.
 - AskSQL is Python/FastAPI end to end. Java/Spring Boot is reserved for a separate future project (event-driven microservices saga).
 
 ## Progress log
@@ -98,4 +101,7 @@ Keep replies short: max ~10 lines unless I ask for detail. No recaps of what I a
 - pytest added: tests/test_is_safe.py (20 parametrized cases, ids, assert message), pytest.ini (pythonpath = ., "db" marker). 20/20 pass (def204a).
 - Password check moved from import time into run_query (os.getenv per call), so it's testable and importing ask.py no longer needs .env.
 - tests/test_run_query.py (@pytest.mark.db): truncated, exact-limit edge case, 5s timeout. tests/test_config.py (not db): run_query refuses without password (monkeypatch.delenv). 24/24 pass. Run without Docker: pytest -m "not db".
-- Next: Week 1 done after this; Week 2 = async POST /queries + jobs table + worker.
+- Week 1 done (sync POST /ask + pytest, --strict-markers).
+- Week 2 Piece 1: sql/04_jobs.sql (app.jobs, CHECK on status, partial indexes for worker + janitor, app_rw with SELECT/INSERT/UPDATE only). roles_test.sql now 11 tests (adds analyst_ro can't write jobs; app_rw can insert/update/select, can't read olist, can't delete). rebuild.sh: 7 steps, expects 9 refusals, fails early if a password is missing. Full rebuild PASS; pytest 24/24.
+- Gotcha: psql \c :'var' keeps the quotes literally; pass a no-space URI (postgresql://user:pw@host/db) and use \c :var.
+- Next: Week 2 Piece 2 = POST /queries (insert job, return id) + GET /queries/{id}.
