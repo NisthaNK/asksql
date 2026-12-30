@@ -104,4 +104,7 @@ Keep replies short: max ~10 lines unless I ask for detail. No recaps of what I a
 - Week 1 done (sync POST /ask + pytest, --strict-markers).
 - Week 2 Piece 1: sql/04_jobs.sql (app.jobs, CHECK on status, partial indexes for worker + janitor, app_rw with SELECT/INSERT/UPDATE only). roles_test.sql now 11 tests (adds analyst_ro can't write jobs; app_rw can insert/update/select, can't read olist, can't delete). rebuild.sh: 7 steps, expects 9 refusals, fails early if a password is missing. Full rebuild PASS; pytest 24/24.
 - Gotcha: psql \c :'var' keeps the quotes literally; pass a no-space URI (postgresql://user:pw@host/db) and use \c :var.
-- Next: Week 2 Piece 2 = POST /queries (insert job, return id) + GET /queries/{id}.
+- Week 2 Piece 2: jobs.py (connect() as app_rw with dict_row + 5s timeout, password checked per call; create_job, get_job). api.py: POST /queries -> 202 {id, status, created_at}; GET /queries/{job_id} -> 200/404, unpacks result jsonb into columns/rows/truncated, hides worker_id/locked_until; job_id limited to 1..BIGINT max (else 422, not 500); 503 if DB down. tests/test_jobs_api.py: 3 db + 2 validation tests. pytest 29/29.
+- Contract: worker stores result jsonb as run_query's dict {"columns", "rows", "truncated"}.
+- Open: API tests leave queued rows in app.jobs; once the worker exists it would run them through Ollama (and could flip "queued" before the GET test). Fix with the worker: test questions prefixed "[pytest]" + session fixture that deletes them as admin.
+- Next: Week 2 Piece 3 = worker (claim with FOR UPDATE SKIP LOCKED + lease, run ask(), store result).
